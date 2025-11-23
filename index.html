@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Стеганографічний месенджер</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            transition: background 0.3s;
+            font-size: calc(0.8rem + 0.3vw);
+        }
+        body.light {
+            background: #f0f2f5;
+        }
+        body.dark {
+            background: #121212;
+        }
+        #auth-container, #password-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeInModal 0.3s ease-out;
+        }
+        #password-modal {
+            display: none;
+        }
+        @keyframes fadeInModal {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        #auth-form, #register-form, #password-form {
+            background: #fff;
+            padding: calc(2vmin + 1rem);
+            border-radius: calc(0.8vmin + 0.4rem);
+            box-shadow: 0 calc(0.6vmin + 0.2rem) calc(1.6vmin + 0.4rem) rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: calc(24vmin + 360px);
+            min-width: 280px;
+            text-align: center;
+            transform: translateY(0);
+            transition: transform 0.3s ease;
+        }
+        body.dark #auth-form, body.dark #register-form, body.dark #password-form {
+            background: #1e1e1e;
+            color: #e0e0e0;
+        }
+        #auth-form h2, #register-form h2, #password-form h2 {
+            margin-bottom: calc(1.2vmin + 0.6rem);
+            color: #1a1a1a;
+            font-size: calc(1.4rem + 0.6vmin);
+            font-weight: 700;
+        }
+        body.dark #auth-form h2, body.dark #register-form h2, body.dark #password-form h2 {
+            color: #e0e0e0;
+        }
+        #auth-form input, #register-form input, #password-form input, #search-messages {
+            width: 100%;
+            padding: calc(0.7vmin + 0.4rem);
+            margin: calc(0.6vmin + 0.3rem) 0;
+            border: 1px solid #d0d0d0;
+            border-radius: calc(0.5vmin + 0.2rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        body.dark #auth-form input, body.dark #register-form input, body.dark #password-form input, body.dark #search-messages {
+            background: #2a2a2a;
+            border-color: #404040;
+            color: #e0e0e0;
+        }
+        #auth-form input:focus, #register-form input:focus, #password-form input:focus, #search-messages:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 calc(0.2vmin + 0.1rem) rgba(0, 123, 255, 0.15);
+            outline: none;
+        }
+        #auth-form button, #register-form button, #password-form button, #search-btn {
+            padding: calc(0.7vmin + 0.4rem);
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: calc(0.5vmin + 0.2rem);
+            font-size: calc(0.8rem + 0.2vmin);
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s, box-shadow 0.3s;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+        #search-btn {
+            padding: calc(0.7vmin + 0.4rem) calc(1vmin + 0.5rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            width: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: calc(0.4vmin + 0.2rem);
+        }
+        #auth-form button:hover, #register-form button:hover, #password-form button:hover, #search-btn:hover {
+            background: #0056b3;
+            transform: translateY(calc(-0.1vmin - 0.05rem));
+            box-shadow: 0 calc(0.2vmin + 0.1rem) calc(0.6vmin + 0.2rem) rgba(0, 123, 255, 0.3);
+        }
+        #auth-form button:active, #register-form button:active, #password-form button:active, #search-btn:active {
+            transform: scale(0.98);
+        }
+        #auth-error, #register-error, #password-error {
+            color: #ff4d4f;
+            margin-top: calc(0.6vmin + 0.3rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            display: none;
+        }
+        #switch-to-register, #switch-to-login {
+            color: #007bff;
+            cursor: pointer;
+            margin-top: calc(0.8vmin + 0.4rem);
+            display: inline-block;
+            font-size: calc(0.7rem + 0.1vmin);
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+        body.dark #switch-to-register, body.dark #switch-to-login {
+            color: #66b0ff;
+        }
+        #switch-to-register:hover, #switch-to-login:hover {
+            color: #0056b3;
+            text-decoration: underline;
+        }
+        #sidebar {
+            width: calc(16vmin + 200px);
+            min-width: 180px;
+            max-width: 320px;
+            padding: calc(1.2vmin + 0.6rem);
+            overflow-y: auto;
+            transition: background 0.3s;
+        }
+        body.light #sidebar {
+            background: #2c3e50;
+            border-right: 1px solid #1a252f;
+        }
+        body.dark #sidebar {
+            background: #1a1a1a;
+            border-right: 1px solid #2a2a2a;
+        }
+        #user-info {
+            display: flex;
+            align-items: center;
+            gap: calc(0.6vmin + 0.3rem);
+            margin-bottom: calc(1.2vmin + 0.6rem);
+            color: #ecf0f1;
+        }
+        #user-avatar {
+            width: calc(2vmin + 32px);
+            height: calc(2vmin + 32px);
+            background: #007bff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(0.9rem + 0.3vmin);
+            font-weight: 600;
+            color: #fff;
+        }
+        #user-name {
+            font-size: calc(0.8rem + 0.2vmin);
+            font-weight: 600;
+        }
+        #logout-btn {
+            background: #dc3545;
+            padding: calc(0.4vmin + 0.2rem) calc(0.6vmin + 0.3rem);
+            border-radius: calc(0.4vmin + 0.2rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+        }
+        #logout-btn:hover {
+            background: #b02a37;
+            transform: translateY(calc(-0.1vmin - 0.05rem));
+        }
+        #theme-toggle {
+            display: flex;
+            align-items: center;
+            gap: calc(0.4vmin + 0.2rem);
+            margin: calc(0.8vmin + 0.4rem) 0;
+            color: #ecf0f1;
+            cursor: pointer;
+            font-size: calc(0.7rem + 0.1vmin);
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+        #theme-toggle:hover {
+            color: #66b0ff;
+        }
+        #theme-toggle i {
+            font-size: calc(0.9rem + 0.2vmin);
+        }
+        #sidebar h3 {
+            margin: calc(0.8vmin + 0.4rem) 0;
+            font-size: calc(0.9rem + 0.3vmin);
+            font-weight: 600;
+            color: #ecf0f1;
+        }
+        #contacts div {
+            padding: calc(0.6vmin + 0.3rem);
+            margin-bottom: calc(0.4vmin + 0.2rem);
+            border-radius: calc(0.5vmin + 0.2rem);
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+            font-size: calc(0.8rem + 0.2vmin);
+            color: #ecf0f1;
+            position: relative;
+        }
+        body.light #contacts div {
+            background: #34495e;
+        }
+        body.dark #contacts div {
+            background: #2a2a2a;
+        }
+        #contacts div:hover {
+            transform: translateX(calc(0.3vmin + 0.15rem));
+        }
+        body.light #contacts div:hover {
+            background: #3e5c76;
+        }
+        body.dark #contacts div:hover {
+            background: #3a3a3a;
+        }
+        #contacts div.active {
+            background: #007bff;
+            color: #fff;
+        }
+        #contacts div.unread::after {
+            content: attr(data-unread);
+            position: absolute;
+            top: calc(0.5vmin + 0.25rem);
+            right: calc(0.5vmin + 0.25rem);
+            background: #ff4d4f;
+            color: #fff;
+            border-radius: 50%;
+            width: calc(1vmin + 0.5rem);
+            height: calc(1vmin + 0.5rem);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(0.6rem + 0.1vmin);
+            min-width: calc(1vmin + 0.5rem);
+        }
+        #chat {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            margin: calc(0.6vmin + 0.3rem);
+            border-radius: calc(0.8vmin + 0.4rem);
+            box-shadow: 0 calc(0.3vmin + 0.15rem) calc(1vmin + 0.5rem) rgba(0, 0, 0, 0.15);
+            transition: background 0.3s;
+        }
+        body.light #chat {
+            background: #fff;
+        }
+        body.dark #chat {
+            background: #1e1e1e;
+        }
+        #search-container {
+            padding: calc(0.6vmin + 0.3rem);
+            border-bottom: 1px solid #d0d0d0;
+            background: inherit;
+            display: flex;
+            gap: calc(0.6vmin + 0.3rem);
+            align-items: center;
+        }
+        body.dark #search-container {
+            border-bottom-color: #404040;
+        }
+        #messages {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: calc(1.2vmin + 0.6rem);
+            display: flex;
+            flex-direction: column;
+            gap: calc(0.6vmin + 0.3rem);
+            scroll-behavior: smooth;
+        }
+        #pagination {
+            display: flex;
+            justify-content: center;
+            gap: calc(0.6vmin + 0.3rem);
+            padding: calc(0.6vmin + 0.3rem);
+        }
+        #pagination button {
+            padding: calc(0.6vmin + 0.3rem) calc(1vmin + 0.5rem);
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: calc(0.5vmin + 0.2rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s, box-shadow 0.3s;
+        }
+        #pagination button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        #pagination button:hover:not(:disabled) {
+            background: #0056b3;
+            transform: translateY(calc(-0.1vmin - 0.05rem));
+            box-shadow: 0 calc(0.2vmin + 0.1rem) calc(0.6vmin + 0.2rem) rgba(0, 123, 255, 0.3);
+        }
+        #input-area {
+            padding: calc(1.2vmin + 0.6rem);
+            border-top: 1px solid #d0d0d0;
+            display: flex;
+            flex-direction: column;
+            gap: calc(0.6vmin + 0.3rem);
+            border-bottom-left-radius: calc(0.8vmin + 0.4rem);
+            border-bottom-right-radius: calc(0.8vmin + 0.4rem);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        body.light #input-area {
+            background: #f9f9f9;
+        }
+        body.dark #input-area {
+            background: #2a2a2a;
+            border-top-color: #404040;
+        }
+        #input-area input, #input-area textarea {
+            padding: calc(0.7vmin + 0.4rem);
+            border: 1px solid #d0d0d0;
+            border-radius: calc(0.5vmin + 0.2rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            resize: none;
+            transition: border-color 0.3s, background 0.3s;
+        }
+        body.dark #input-area input, body.dark #input-area textarea {
+            background: #333;
+            border-color: #404040;
+            color: #e0e0e0;
+        }
+        #input-area input:focus, #input-area textarea:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        #input-area textarea {
+            height: calc(3vmin + 48px);
+        }
+        #text-message-container {
+            position: relative;
+        }
+        #text-counter {
+            position: absolute;
+            bottom: calc(0.6vmin + 0.3rem);
+            right: calc(0.6vmin + 0.3rem);
+            font-size: calc(0.6rem + 0.1vmin);
+            transition: color 0.3s;
+        }
+        body.light #text-counter {
+            color: #666;
+        }
+        body.dark #text-counter {
+            color: #aaa;
+        }
+        #text-counter.warning {
+            color: #ff4d4f;
+        }
+        #input-area button {
+            padding: calc(0.7vmin + 0.4rem);
+            border: none;
+            border-radius: calc(0.5vmin + 0.2rem);
+            font-size: calc(0.7rem + 0.1vmin);
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s, box-shadow 0.3s;
+            display: flex;
+            align-items: center;
+            gap: calc(0.4vmin + 0.2rem);
+            position: relative;
+        }
+        #input-area button:hover {
+            transform: translateY(calc(-0.1vmin - 0.05rem));
+            box-shadow: 0 calc(0.2vmin + 0.1rem) calc(0.6vmin + 0.2rem) rgba(0, 0, 0, 0.2);
+        }
+        #input-area button:active {
+            transform: scale(0.98);
+        }
+        #record-btn {
+            background: #28a745;
+            color: #fff;
+        }
+        #record-btn:hover {
+            background: #218838;
+        }
+        #send-text-btn {
+            background: #007bff;
+            color: #fff;
+        }
+        #send-text-btn:hover {
+            background: #0056b3;
+        }
+        #send-text-btn.edit-mode {
+            background: #28a745;
+        }
+        #send-text-btn.edit-mode:hover {
+            background: #218838;
+        }
+        #send-audio-btn {
+            background: #ffc107;
+            color: #1a1a1a;
+        }
+        #send-audio-btn:hover {
+            background: #e0a800;
+        }
+        #send-plain-audio-btn {
+            background: #17a2b8;
+            color: #fff;
+        }
+        #send-plain-audio-btn:hover {
+            background: #138496;
+        }
+        [data-tooltip]:hover:after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: calc(0.3vmin + 0.15rem) calc(0.6vmin + 0.3rem);
+            border-radius: calc(0.3vmin + 0.15rem);
+            font-size: calc(0.6rem + 0.1vmin);
+            white-space: nowrap;
+            z-index: 10;
+        }
+        .message {
+            max-width: calc(60vmin + 70%);
+            padding: calc(0.7vmin + 0.4rem) calc(0.9vmin + 0.5rem);
+            border-radius: calc(0.6vmin + 0.3rem);
+            margin-bottom: calc(0.6vmin + 0.3rem);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: calc(0.3vmin + 0.15rem);
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(calc(0.5vmin + 0.25rem)); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.own {
+            margin-left: auto;
+            border-bottom-right-radius: calc(0.2vmin + 0.1rem);
+        }
+        .message.other {
+            margin-right: auto;
+            border-bottom-left-radius: calc(0.2vmin + 0.1rem);
+        }
+        body.light .message.own {
+            background: #007bff;
+            color: #fff;
+        }
+        body.dark .message.own {
+            background: #4dabf7;
+            color: #1a1a1a;
+        }
+        body.light .message.other {
+            background: #e9ecef;
+            color: #1a1a1a;
+        }
+        body.dark .message.other {
+            background: #333;
+            color: #e0e0e0;
+        }
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: calc(0.4vmin + 0.2rem);
+            font-weight: 500;
+            font-size: calc(0.6rem + 0.1vmin);
+            opacity: 0.8;
+        }
+        .message-header i {
+            font-size: calc(0.7rem + 0.1vmin);
+        }
+        .message-timestamp {
+            font-size: calc(0.55rem + 0.1vmin);
+            opacity: 0.6;
+        }
+        .message-text {
+            font-size: calc(0.7rem + 0.1vmin);
+            line-height: 1.5;
+        }
+        .message-text .highlight {
+            background: #ffeb3b;
+            color: #1a1a1a;
+            padding: 0 calc(0.2vmin + 0.1rem);
+            border-radius: calc(0.2vmin + 0.1rem);
+        }
+        body.dark .message-text .highlight {
+            background: #ffd700;
+            color: #1a1a1a;
+        }
+        .message-text.edited::after {
+            content: '(редаговано)';
+            font-size: calc(0.6rem + 0.1vmin);
+            opacity: 0.6;
+            margin-left: calc(0.4vmin + 0.2rem);
+        }
+        .message audio {
+            width: 100%;
+            height: calc(2vmin + 32px);
+            margin: calc(0.5vmin + 0.25rem) 0;
+            border-radius: calc(0.5vmin + 0.2rem);
+        }
+        body.light .message audio::-webkit-media-controls-panel {
+            background: #f0f2f5;
+        }
+        body.dark .message audio::-webkit-media-controls-panel {
+            background: #2a2a2a;
+        }
+        .message button {
+            background: #28a745;
+            color: #fff;
+            border: none;
+            border-radius: calc(0.5vmin + 0.2rem);
+            padding: calc(0.5vmin + 0.25rem) calc(0.7vmin + 0.35rem);
+            font-size: calc(0.6rem + 0.1vmin);
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+            align-self: flex-start;
+        }
+        .message button:hover {
+            background: #218838;
+            transform: translateY(calc(-0.1vmin - 0.05rem));
+        }
+        .message-actions {
+            display: flex;
+            gap: calc(0.4vmin + 0.2rem);
+            margin-top: calc(0.3vmin + 0.15rem);
+        }
+        .message-actions button {
+            background: transparent;
+            color: inherit;
+            padding: calc(0.3vmin + 0.15rem);
+            font-size: calc(0.6rem + 0.1vmin);
+            border-radius: calc(0.3vmin + 0.15rem);
+        }
+        body.light .message-actions button {
+            color: #fff;
+        }
+        body.dark .message-actions button {
+            color: #1a1a1a;
+        }
+        .message-actions button:hover {
+            background: rgba(0, 0, 0, 0.2);
+            transform: translateY(0);
+        }
+        .message-actions button.edit-btn {
+            background: #ffc107;
+        }
+        .message-actions button.edit-btn:hover {
+            background: #e0a800;
+        }
+        .message-actions button.delete-btn {
+            background: #dc3545;
+        }
+        .message-actions button.delete-btn:hover {
+            background: #b02a37;
+        }
+        #notification-container {
+            position: fixed;
+            top: calc(1vmin + 0.5rem);
+            right: calc(1vmin + 0.5rem);
+            z-index: 1100;
+            display: flex;
+            flex-direction: column;
+            gap: calc(0.5vmin + 0.25rem);
+        }
+        .notification {
+            background: #007bff;
+            color: #fff;
+            padding: calc(0.6vmin + 0.3rem);
+            border-radius: calc(0.5vmin + 0.2rem);
+            box-shadow: 0 calc(0.2vmin + 0.1rem) calc(0.6vmin + 0.2rem) rgba(0, 0, 0, 0.3);
+            font-size: calc(0.7rem + 0.1vmin);
+            max-width: calc(20vmin + 300px);
+            cursor: pointer;
+            animation: slideIn 0.3s ease-out;
+        }
+        body.dark .notification {
+            background: #4dabf7;
+            color: #1a1a1a;
+        }
+        .notification:hover {
+            background: #0056b3;
+        }
+        body.dark .notification:hover {
+            background: #3398db;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            #sidebar {
+                width: 100%;
+                height: calc(8vmin + 100px);
+                overflow-x: auto;
+                display: flex;
+                flex-wrap: wrap;
+                gap: calc(0.5vmin + 0.25rem);
+            }
+            #user-info, #sidebar h3, #theme-toggle {
+                display: none;
+            }
+            #contacts div {
+                flex: 0 0 auto;
+                width: calc(6vmin + 100px);
+                font-size: calc(0.7rem + 0.1vmin);
+            }
+            #chat {
+                margin: 0;
+                border-radius: 0;
+            }
+            #search-container, #input-area {
+                padding: calc(0.8vmin + 0.4rem);
+            }
+            #search-messages, #input-area input, #input-area textarea {
+                font-size: calc(0.65rem + 0.1vmin);
+            }
+            #search-btn, #input-area button {
+                font-size: calc(0.65rem + 0.1vmin);
+                padding: calc(0.6vmin + 0.3rem);
+            }
+            .message-actions button {
+                padding: calc(0.2vmin + 0.1rem);
+                font-size: calc(0.55rem + 0.1vmin);
+            }
+            #notification-container {
+                top: calc(9vmin + 120px);
+            }
+        }
+        @media (max-width: 320px) {
+            #auth-form, #register-form, #password-form {
+                padding: calc(1.2vmin + 0.6rem);
+                max-width: calc(16vmin + 240px);
+            }
+            #auth-form h2, #register-form h2, #password-form h2 {
+                font-size: calc(1.2rem + 0.4vmin);
+            }
+            #auth-form input, #register-form input, #password-form input, #search-messages {
+                font-size: calc(0.7rem + 0.1vmin);
+                padding: calc(0.6vmin + 0.3rem);
+            }
+            #auth-form button, #register-form button, #password-form button, #search-btn {
+                font-size: calc(0.7rem + 0.1vmin);
+                padding: calc(0.6vmin + 0.3rem);
+            }
+            #contacts div {
+                width: calc(5vmin + 80px);
+                font-size: calc(0.6rem + 0.1vmin);
+                padding: calc(0.5vmin + 0.25rem);
+            }
+            #messages {
+                padding: calc(0.8vmin + 0.4rem);
+            }
+            .message {
+                max-width: 85%;
+                padding: calc(0.6vmin + 0.3rem);
+            }
+            .message-text, .message-header {
+                font-size: calc(0.6rem + 0.1vmin);
+            }
+            .message-timestamp {
+                font-size: calc(0.5rem + 0.1vmin);
+            }
+            .message-actions button {
+                padding: calc(0.2vmin + 0.1rem);
+                font-size: calc(0.5rem + 0.1vmin);
+            }
+            #search-container, #input-area {
+                padding: calc(0.6vmin + 0.3rem);
+            }
+            #search-messages, #input-area input, #input-area textarea {
+                font-size: calc(0.6rem + 0.1vmin);
+                padding: calc(0.5vmin + 0.25rem);
+            }
+            #search-btn, #input-area button {
+                font-size: calc(0.6rem + 0.1vmin);
+                padding: calc(0.5vmin + 0.25rem);
+            }
+        }
+        @media (min-width: 1920px) {
+            #sidebar {
+                width: calc(14vmin + 280px);
+                max-width: 400px;
+            }
+            #chat {
+                margin: calc(0.8vmin + 0.4rem);
+            }
+            #messages {
+                padding: calc(1.6vmin + 0.8rem);
+            }
+            .message {
+                max-width: calc(50vmin + 60%);
+                padding: calc(0.9vmin + 0.5rem);
+            }
+            .message-actions button {
+                padding: calc(0.4vmin + 0.2rem);
+                font-size: calc(0.7rem + 0.1vmin);
+            }
+            #search-container, #input-area {
+                padding: calc(1.6vmin + 0.8rem);
+            }
+            #search-messages, #input-area input, #input-area textarea {
+                font-size: calc(0.8rem + 0.2vmin);
+            }
+            #search-btn, #input-area button {
+                font-size: calc(0.8rem + 0.2vmin);
+                padding: calc(0.9vmin + 0.5rem);
+            }
+        }
+    </style>
+</head>
+<body class="light">
+    <!-- Контейнер для авторизації та реєстрації -->
+    <div id="auth-container">
+        <div id="auth-form">
+            <h2>Увійти</h2>
+            <input type="text" id="login-username" placeholder="Ім'я користувача" required>
+            <input type="password" id="login-password" placeholder="Пароль" required>
+            <button onclick="login()"><i class="fas fa-sign-in-alt"></i> Увійти</button>
+            <div id="auth-error"></div>
+            <span id="switch-to-register">Немає акаунта? Зареєструватися</span>
+        </div>
+        <div id="register-form" style="display: none;">
+            <h2>Реєстрація</h2>
+            <input type="text" id="register-username" placeholder="Ім'я користувача" required>
+            <input type="password" id="register-password" placeholder="Пароль" required>
+            <button onclick="register()"><i class="fas fa-user-plus"></i> Зареєструватися</button>
+            <div id="register-error"></div>
+            <span id="switch-to-login">Вже є акаунт? Увійти</span>
+        </div>
+    </div>
+    <!-- Модальне вікно для введення пароля розшифрування -->
+    <div id="password-modal">
+        <div id="password-form">
+            <h2>Введіть пароль</h2>
+            <input type="password" id="decrypt-password" placeholder="Пароль для розшифрування" required>
+            <button id="submit-password"><i class="fas fa-unlock"></i> Розшифрувати</button>
+            <div id="password-error"></div>
+        </div>
+    </div>
+    <!-- Контейнер для сповіщень -->
+    <div id="notification-container"></div>
+    <!-- Бічна панель із інформацією про користувача та контактами -->
+    <div id="sidebar" style="display: none;">
+        <div id="user-info">
+            <div id="user-avatar"></div>
+            <div>
+                <div id="user-name"></div>
+                <div id="logout-btn" onclick="logout()" data-tooltip="Вийти"><i class="fas fa-sign-out-alt"></i> Вихід</div>
+            </div>
+        </div>
+        <div id="theme-toggle" onclick="toggleTheme()" data-tooltip="Змінити тему">
+            <i class="fas fa-moon"></i> Темна тема
+        </div>
+        <h3>Контакти</h3>
+        <div id="contacts"></div>
+    </div>
+    <!-- Основна область чату -->
+    <div id="chat" style="display: none;">
+        <div id="search-container">
+            <input type="text" id="search-messages" placeholder="Пошук у повідомленнях">
+            <button id="search-btn" data-tooltip="Пошук"><i class="fas fa-search"></i> Пошук</button>
+        </div>
+        <div id="messages"></div>
+        <div id="pagination">
+            <button id="prev-page" disabled data-tooltip="Попередня сторінка"><i class="fas fa-chevron-left"></i> Попередня</button>
+            <button id="next-page" disabled data-tooltip="Наступна сторінка">Наступна <i class="fas fa-chevron-right"></i></button>
+        </div>
+        <div id="input-area">
+            <div id="text-message-container">
+                <input type="text" id="text-message" placeholder="Введіть текстове повідомлення" maxlength="1000">
+                <span id="text-counter">0/1000</span>
+            </div>
+            <button id="send-text-btn" data-tooltip="Надіслати текст"><i class="fas fa-paper-plane"></i> Надіслати</button>
+            <button id="record-btn" data-tooltip="Записати голос"><i class="fas fa-microphone"></i> Записати голос</button>
+            <textarea id="hidden-text" placeholder="Введіть текст для приховування"></textarea>
+            <input type="password" id="hidden-text-password" placeholder="Пароль для шифрування">
+            <button id="send-audio-btn" data-tooltip="Сховати текст в аудіо"><i class="fas fa-lock"></i> Сховати текст і надіслати</button>
+            <button id="send-plain-audio-btn" data-tooltip="Надіслати аудіо"><i class="fas fa-volume-up"></i> Надіслати аудіо</button>
+        </div>
+    </div>
+
+    <script>
+        // Ініціалізація змінних для запису аудіо, стану чату та WebSocket
+        let mediaRecorder = null; // Об’єкт для запису аудіо
+        let audioChunks = []; // Масив для збереження частин аудіозапису
+        let currentContact = null; // Поточний обраний контакт
+        let username = null; // Ім’я авторизованого користувача
+        let currentPage = 1; // Поточна сторінка історії повідомлень
+        const messagesPerPage = 20; // Кількість повідомлень на сторінці
+        let totalMessages = 0; // Загальна кількість повідомлень у чаті
+        let currentAudioUrl = null; // URL поточного аудіо для розшифрування
+        let unreadMessages = {}; // Об’єкт для відстеження непрочитаних повідомлень
+        const socket = new WebSocket('ws://localhost:3000'); // WebSocket-з’єднання з сервером
+
+        // Завантаження збереженої теми з localStorage
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.classList.add(savedTheme);
+            document.body.classList.remove(savedTheme === 'light' ? 'dark' : 'light');
+            document.getElementById('theme-toggle').innerHTML = 
+                savedTheme === 'light' 
+                    ? '<i class="fas fa-moon"></i> Темна тема' 
+                    : '<i class="fas fa-sun"></i> Світла тема';
+        }
+
+        // Автоматичне коригування висоти текстового поля для прихованого тексту
+        function adjustTextareaHeight() {
+            const textarea = document.getElementById('hidden-text');
+            textarea.style.height = 'auto';
+            textarea.style.height = `calc(3vmin + ${textarea.scrollHeight}px)`;
+        }
+
+        // Оновлення UI при зміні розміру вікна
+        window.addEventListener('resize', () => {
+            adjustTextareaHeight();
+            const messagesDiv = document.getElementById('messages');
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        });
+
+        // Завантаження теми при запуску
+        loadTheme();
+
+        // Обробка відкриття WebSocket-з’єднання
+        socket.onopen = () => {
+            // Очікування авторизації користувача
+        };
+
+        // Обробка вхідних повідомлень від сервера
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'success') {
+                if (data.message.includes('Реєстрація')) {
+                    document.getElementById('register-error').textContent = data.message;
+                    document.getElementById('register-error').style.display = 'block';
+                    switchToLogin();
+                } else {
+                    document.getElementById('auth-container').style.display = 'none';
+                    document.getElementById('sidebar').style.display = 'block';
+                    document.getElementById('chat').style.display = 'flex';
+                    updateUserInfo();
+                    adjustTextareaHeight();
+                }
+            } else if (data.type === 'error') {
+                const errorDiv = data.message.includes('Реєстрація') ? 'register-error' : 'auth-error';
+                document.getElementById(errorDiv).textContent = data.message;
+                document.getElementById(errorDiv).style.display = 'block';
+            } else if (data.type === 'users') {
+                updateContacts(data.users);
+            } else if (data.type === 'message') {
+                handleMessage(data);
+            } else if (data.type === 'history') {
+                totalMessages = data.totalMessages;
+                currentPage = data.page;
+                document.getElementById('messages').innerHTML = '';
+                data.messages.forEach(msg => displayMessage(msg));
+                updatePaginationButtons();
+                adjustTextareaHeight();
+                updateSearchResults();
+            } else if (data.type === 'edit_message') {
+                handleEditMessage(data);
+            } else if (data.type === 'delete_message') {
+                handleDeleteMessage(data);
+            }
+        };
+
+        // Обробка помилок WebSocket
+        socket.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            document.getElementById('auth-error').textContent = 'Помилка з’єднання з сервером';
+            document.getElementById('auth-error').style.display = 'block';
+        };
+
+        // Перевірка надійності пароля
+        function validatePassword(password) {
+            const minLength = 8;
+            const hasLetter = /[a-zA-Z]/.test(password);
+            const hasDigit = /\d/.test(password);
+            return password.length >= minLength && hasLetter && hasDigit;
+        }
+
+        // Реєстрація нового користувача
+        function register() {
+            const usernameInput = document.getElementById('register-username').value.trim();
+            const passwordInput = document.getElementById('register-password').value;
+            if (!usernameInput || !passwordInput) {
+                document.getElementById('register-error').textContent = 'Введіть ім’я та пароль';
+                document.getElementById('register-error').style.display = 'block';
+                return;
+            }
+            if (!validatePassword(passwordInput)) {
+                document.getElementById('register-error').textContent = 'Пароль має містити щонайменше 8 символів, одну літеру та одну цифру';
+                document.getElementById('register-error').style.display = 'block';
+                return;
+            }
+            socket.send(JSON.stringify({ type: 'register', username: usernameInput, password: passwordInput }));
+        }
+
+        // Авторизація користувача
+        function login() {
+            const usernameInput = document.getElementById('login-username').value.trim();
+            const passwordInput = document.getElementById('login-password').value;
+            if (!usernameInput || !passwordInput) {
+                document.getElementById('auth-error').textContent = 'Введіть ім’я та пароль';
+                document.getElementById('auth-error').style.display = 'block';
+                return;
+            }
+            username = usernameInput;
+            socket.send(JSON.stringify({ type: 'login', username, password: passwordInput }));
+        }
+
+        // Вихід із системи
+        function logout() {
+            if (confirm('Ви впевнені, що хочете вийти?')) {
+                username = null;
+                currentContact = null;
+                unreadMessages = {};
+                socket.close();
+                document.getElementById('sidebar').style.display = 'none';
+                document.getElementById('chat').style.display = 'none';
+                document.getElementById('auth-container').style.display = 'flex';
+                document.getElementById('auth-form').style.display = 'block';
+                document.getElementById('register-form').style.display = 'none';
+                document.getElementById('auth-error').style.display = 'none';
+                document.getElementById('login-username').value = '';
+                document.getElementById('login-password').value = '';
+                setTimeout(() => {
+                    const newSocket = new WebSocket('ws://localhost:3000');
+                    newSocket.onopen = () => {
+                        socket.onopen = () => {};
+                        socket.onmessage = newSocket.onmessage = (event) => {
+                            const data = JSON.parse(event.data);
+                            if (data.type === 'success') {
+                                if (data.message.includes('Реєстрація')) {
+                                    document.getElementById('register-error').textContent = data.message;
+                                    document.getElementById('register-error').style.display = 'block';
+                                    switchToLogin();
+                                } else {
+                                    document.getElementById('auth-container').style.display = 'none';
+                                    document.getElementById('sidebar').style.display = 'block';
+                                    document.getElementById('chat').style.display = 'flex';
+                                    updateUserInfo();
+                                    adjustTextareaHeight();
+                                }
+                            } else if (data.type === 'error') {
+                                const errorDiv = data.message.includes('Реєстрація') ? 'register-error' : 'auth-error';
+                                document.getElementById(errorDiv).textContent = data.message;
+                                document.getElementById(errorDiv).style.display = 'block';
+                            } else if (data.type === 'users') {
+                                updateContacts(data.users);
+                            } else if (data.type === 'message') {
+                                handleMessage(data);
+                            } else if (data.type === 'history') {
+                                totalMessages = data.totalMessages;
+                                currentPage = data.page;
+                                document.getElementById('messages').innerHTML = '';
+                                data.messages.forEach(msg => displayMessage(msg));
+                                updatePaginationButtons();
+                                adjustTextareaHeight();
+                                updateSearchResults();
+                            } else if (data.type === 'edit_message') {
+                                handleEditMessage(data);
+                            } else if (data.type === 'delete_message') {
+                                handleDeleteMessage(data);
+                            }
+                        };
+                        socket.onerror = newSocket.onerror = (error) => {
+                            console.error('WebSocket error:', error);
+                            document.getElementById('auth-error').textContent = 'Помилка з’єднання з сервером';
+                            document.getElementById('auth-error').style.display = 'block';
+                        };
+                        socket = newSocket;
+                    };
+                }, 500);
+            }
+        }
+
+        // Оновлення інформації про користувача в інтерфейсі
+        function updateUserInfo() {
+            document.getElementById('user-name').textContent = `Ви: ${username}`;
+            document.getElementById('user-avatar').textContent = username.charAt(0).toUpperCase();
+        }
+
+        // Перемикання на форму реєстрації
+        function switchToRegister() {
+            document.getElementById('auth-form').style.display = 'none';
+            document.getElementById('register-form').style.display = 'block';
+            document.getElementById('auth-error').style.display = 'none';
+            document.getElementById('register-error').style.display = 'none';
+        }
+
+        // Перемикання на форму авторизації
+        function switchToLogin() {
+            document.getElementById('register-form').style.display = 'none';
+            document.getElementById('auth-form').style.display = 'block';
+            document.getElementById('auth-error').style.display = 'none';
+            document.getElementById('register-error').style.display = 'none';
+        }
+
+        // Прив’язка обробників для перемикання форм
+        document.getElementById('switch-to-register').onclick = switchToRegister;
+        document.getElementById('switch-to-login').onclick = switchToLogin;
+
+        // Оновлення списку контактів
+        function updateContacts(users) {
+            const contactsDiv = document.getElementById('contacts');
+            contactsDiv.innerHTML = '';
+            users.forEach(user => {
+                if (user !== username) {
+                    const div = document.createElement('div');
+                    div.textContent = user;
+                    div.setAttribute('data-username', user);
+                    if (unreadMessages[user] > 0) {
+                        div.classList.add('unread');
+                        div.setAttribute('data-unread', unreadMessages[user]);
+                    }
+                    div.onclick = () => {
+                        currentContact = user;
+                        currentPage = 1;
+                        document.querySelectorAll('#contacts div').forEach(d => d.classList.remove('active'));
+                        div.classList.add('active');
+                        div.classList.remove('unread');
+                        div.removeAttribute('data-unread');
+                        unreadMessages[user] = 0;
+                        loadMessages(user);
+                        document.getElementById('search-messages').value = '';
+                        updateSearchResults();
+                    };
+                    contactsDiv.appendChild(div);
+                }
+            });
+        }
+
+        // Завантаження історії повідомлень для вибраного контакту
+        function loadMessages(contact) {
+            socket.send(JSON.stringify({ 
+                type: 'history', 
+                username, 
+                contact, 
+                page: currentPage, 
+                limit: messagesPerPage 
+            }));
+        }
+
+        // Оновлення кнопок пагінації
+        function updatePaginationButtons() {
+            const prevButton = document.getElementById('prev-page');
+            const nextButton = document.getElementById('next-page');
+            const totalPages = Math.ceil(totalMessages / messagesPerPage);
+
+            prevButton.disabled = currentPage <= 1;
+            nextButton.disabled = currentPage >= totalPages;
+
+            prevButton.onclick = () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    loadMessages(currentContact);
+                }
+            };
+
+            nextButton.onclick = () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    loadMessages(currentContact);
+                }
+            };
+        }
+
+        // Відображення сповіщення про нове повідомлення
+        function showNotification(from, content) {
+            const notificationContainer = document.getElementById('notification-container');
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.innerHTML = `<strong>${from}</strong>: ${content}`;
+            notification.onclick = () => {
+                notification.remove();
+                const contactDiv = document.querySelector(`#contacts div[data-username="${from}"]`);
+                if (contactDiv) {
+                    contactDiv.click();
+                }
+            };
+            notificationContainer.appendChild(notification);
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+
+        // Обробка нового повідомлення
+        function handleMessage(data) {
+            const from = data.from || data.sender;
+            const to = data.to || data.receiver;
+            if (to === username && from !== currentContact) {
+                unreadMessages[from] = (unreadMessages[from] || 0) + 1;
+                const contactDiv = document.querySelector(`#contacts div[data-username="${from}"]`);
+                if (contactDiv) {
+                    contactDiv.classList.add('unread');
+                    contactDiv.setAttribute('data-unread', unreadMessages[from]);
+                }
+                showNotification(from, data.text || 'Нове аудіоповідомлення');
+            }
+            if ((from === currentContact && to === username) || (from === username && to === currentContact)) {
+                displayMessage(data);
+                updateSearchResults();
+            }
+        }
+
+        // Обробка редагування повідомлення
+        function handleEditMessage(data) {
+            const messageDiv = document.querySelector(`.message[data-message-id="${data.id}"]`);
+            if (messageDiv) {
+                const textDiv = messageDiv.querySelector('.message-text');
+                if (textDiv) {
+                    textDiv.textContent = data.text;
+                    textDiv.classList.add('edited');
+                    updateSearchResults();
+                }
+            }
+        }
+
+        // Обробка видалення повідомлення
+        function handleDeleteMessage(data) {
+            const messageDiv = document.querySelector(`.message[data-message-id="${data.id}"]`);
+            if (messageDiv) {
+                messageDiv.remove();
+                totalMessages--;
+                updatePaginationButtons();
+                updateSearchResults();
+            }
+        }
+
+        // Відображення повідомлення в інтерфейсі
+        function displayMessage(data) {
+            if ((data.from === currentContact && data.to === username) || 
+                (data.from === username && data.to === currentContact) ||
+                (data.sender === currentContact && data.receiver === username) || 
+                (data.sender === username && data.receiver === currentContact)) {
+                const messagesDiv = document.getElementById('messages');
+                const messageDiv = document.createElement('div');
+                const from = data.from || data.sender;
+                const to = data.to || data.receiver;
+                messageDiv.className = `message ${from === username ? 'own' : 'other'}`;
+                messageDiv.setAttribute('data-message-id', data.id);
+
+                const header = document.createElement('div');
+                header.className = 'message-header';
+                header.innerHTML = `<i class="${data.text ? 'fas fa-comment' : 'fas fa-volume-up'}"></i> Від: ${from}, До: ${to}`;
+                messageDiv.appendChild(header);
+
+                const timestamp = document.createElement('div');
+                timestamp.className = 'message-timestamp';
+                const date = new Date(data.timestamp);
+                const day = date.getDate().toString().padStart(2, '0');
+                const month = (date.getMonth() + 1).toString().padStart(2, '0');
+                const year = date.getFullYear();
+                const hours = date.getHours().toString().padStart(2, '0');
+                const minutes = date.getMinutes().toString().padStart(2, '0');
+                timestamp.textContent = `${day}.${month}.${year} ${hours}:${minutes}`;
+                messageDiv.appendChild(timestamp);
+
+                if (data.text) {
+                    const textDiv = document.createElement('div');
+                    textDiv.className = 'message-text';
+                    if (data.edited) {
+                        textDiv.classList.add('edited');
+                    }
+                    textDiv.textContent = data.text;
+                    messageDiv.appendChild(textDiv);
+
+                    if (from === username) {
+                        const actionsDiv = document.createElement('div');
+                        actionsDiv.className = 'message-actions';
+                        const editBtn = document.createElement('button');
+                        editBtn.className = 'edit-btn';
+                        editBtn.innerHTML = '<i class="fas fa-edit"></i>';
+                        editBtn.setAttribute('data-tooltip', 'Редагувати повідомлення');
+                        editBtn.onclick = () => editMessage(data.id, data.text);
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.className = 'delete-btn';
+                        deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                        deleteBtn.setAttribute('data-tooltip', 'Видалити повідомлення');
+                        deleteBtn.onclick = () => deleteMessage(data.id);
+                        actionsDiv.appendChild(editBtn);
+                        actionsDiv.appendChild(deleteBtn);
+                        messageDiv.appendChild(actionsDiv);
+                    }
+                }
+
+                if (data.audio) {
+                    const audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = data.audio;
+                    messageDiv.appendChild(audio);
+                    console.log('displayMessage: is_steganography=', data.is_steganography); // Додано для дебагу
+                    if (data.is_steganography) {
+                        const extractBtn = document.createElement('button');
+                        extractBtn.textContent = 'Витягнути текст';
+                        extractBtn.setAttribute('data-tooltip', 'Витягнути прихований текст');
+                        extractBtn.onclick = () => showPasswordModal(data.audio);
+                        messageDiv.appendChild(extractBtn);
+                    }
+                }
+
+                messagesDiv.appendChild(messageDiv);
+                if (!document.getElementById('search-messages').value) {
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+            }
+        }
+
+        // Редагування текстового повідомлення
+        function editMessage(messageId, text) {
+            const textInput = document.getElementById('text-message');
+            textInput.value = text;
+            textInput.setAttribute('data-edit-id', messageId);
+            const sendBtn = document.getElementById('send-text-btn');
+            sendBtn.innerHTML = '<i class="fas fa-save"></i> Зберегти';
+            sendBtn.classList.add('edit-mode');
+            document.getElementById('text-counter').textContent = `${text.length}/1000`;
+            textInput.focus();
+        }
+
+        // Видалення повідомлення
+        function deleteMessage(messageId) {
+            if (confirm('Ви впевнені, що хочете видалити це повідомлення?')) {
+                socket.send(JSON.stringify({ 
+                    type: 'delete_message', 
+                    username, 
+                    messageId 
+                }));
+            }
+        }
+
+        // Оновлення результатів пошуку в чаті
+        function updateSearchResults() {
+            const query = document.getElementById('search-messages').value.toLowerCase().trim();
+            document.querySelectorAll('.message').forEach(message => {
+                const textDiv = message.querySelector('.message-text');
+                if (!textDiv) {
+                    message.style.display = query ? 'none' : 'flex';
+                    return;
+                }
+                const text = textDiv.textContent.toLowerCase();
+                if (query && text.includes(query)) {
+                    message.style.display = 'flex';
+                    const highlightedText = textDiv.textContent.replace(
+                        new RegExp(query, 'gi'),
+                        match => `<span class="highlight">${match}</span>`
+                    );
+                    textDiv.innerHTML = highlightedText;
+                } else {
+                    message.style.display = query ? 'none' : 'flex';
+                    textDiv.innerHTML = textDiv.textContent;
+                }
+            });
+        }
+
+        // Обробка кліку на кнопці пошуку
+        document.getElementById('search-btn').onclick = updateSearchResults;
+
+        // Обробка натискання Enter у полі пошуку
+        document.getElementById('search-messages').onkeydown = (event) => {
+            if (event.key === 'Enter') {
+                updateSearchResults();
+            }
+        };
+
+        // Відображення модального вікна для введення пароля
+        function showPasswordModal(audioUrl) {
+            currentAudioUrl = audioUrl;
+            document.getElementById('password-modal').style.display = 'flex';
+            document.getElementById('decrypt-password').value = '';
+            document.getElementById('password-error').style.display = 'none';
+            document.getElementById('decrypt-password').focus();
+        }
+
+        // Обробка введення пароля для розшифрування
+        document.getElementById('submit-password').onclick = () => {
+            const password = document.getElementById('decrypt-password').value;
+            if (!password) {
+                document.getElementById('password-error').textContent = 'Введіть пароль';
+                document.getElementById('password-error').style.display = 'block';
+                return;
+            }
+            document.getElementById('password-modal').style.display = 'none';
+            extractHiddenText(currentAudioUrl, password);
+        };
+
+        // Обробка натискання Enter у полі пароля
+        document.getElementById('decrypt-password').onkeydown = (event) => {
+            if (event.key === 'Enter') {
+                document.getElementById('submit-password').click();
+            }
+        };
+
+        // Конвертація аудіо в формат WAV
+        async function convertToWav(blob) {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const arrayBuffer = await blob.arrayBuffer();
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            const wavBuffer = audioBufferToWav(audioBuffer);
+            return new Blob([wavBuffer], { type: 'audio/wav' });
+        }
+
+        // Перетворення аудіобуфера в WAV-формат
+        function audioBufferToWav(audioBuffer) {
+            const numChannels = audioBuffer.numberOfChannels;
+            const sampleRate = audioBuffer.sampleRate;
+            const format = 1;
+            const bitDepth = 16;
+            const bytesPerSample = bitDepth / 8;
+            const blockAlign = numChannels * bytesPerSample;
+            const dataSize = audioBuffer.length * numChannels * bytesPerSample;
+
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * blockAlign, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitDepth, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            const channelData = [];
+            for (let i = 0; i < numChannels; i++) {
+                channelData.push(audioBuffer.getChannelData(i));
+            }
+            let offset = 44;
+            for (let i = 0; i < audioBuffer.length; i++) {
+                for (let channel = 0; channel < numChannels; channel++) {
+                    const sample = Math.max(-1, Math.min(1, channelData[channel][i]));
+                    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+                    offset += 2;
+                }
+            }
+
+            return buffer;
+        }
+
+        // Запис рядка в буфер для WAV
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // Обробка запису аудіо
+        document.getElementById('record-btn').onclick = async () => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                document.getElementById('record-btn').innerHTML = '<i class="fas fa-microphone"></i> Записати голос';
+            } else {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) {
+                            audioChunks.push(e.data);
+                            console.log('Audio chunk received, size:', e.data.size);
+                        } else {
+                            console.warn('Received empty audio chunk');
+                        }
+                    };
+                    mediaRecorder.onstop = () => {
+                        console.log('Recording stopped, chunks:', audioChunks.length);
+                        document.getElementById('record-btn').innerHTML = '<i class="fas fa-microphone"></i> Записати голос';
+                    };
+                    mediaRecorder.start();
+                    document.getElementById('record-btn').innerHTML = '<i class="fas fa-stop"></i> Зупинити запис';
+                } catch (err) {
+                    console.error('Error accessing microphone:', err.name, err.message);
+                    alert(`Не вдалося отримати доступ до мікрофона: ${err.name} - ${err.message}. Спробуйте інший браузер або перевірте підтримку формату запису.`);
+                }
+            }
+        };
+
+        // Надсилання аудіоповідомлення з прихованим текстом
+        document.getElementById('send-audio-btn').onclick = async () => {
+            if (!currentContact) {
+                alert('Виберіть контакт!');
+                return;
+            }
+            const hiddenText = document.getElementById('hidden-text').value;
+            const password = document.getElementById('hidden-text-password').value;
+            if (!password) {
+                alert('Введіть пароль для шифрування!');
+                return;
+            }
+            if (audioChunks.length === 0) {
+                alert('Запишіть аудіо!');
+                return;
+            }
+            const webmBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            if (webmBlob.size === 0) {
+                alert('Аудіозапис порожній! Спробуйте записати знову.');
+                audioChunks = [];
+                return;
+            }
+            try {
+                const wavBlob = await convertToWav(webmBlob);
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const audioData = new Uint8Array(reader.result);
+                    const encryptedText = CryptoJS.AES.encrypt(hiddenText, password).toString();
+                    
+                    const binaryText = stringToBinary(encryptedText);
+                    const audioCapacity = audioData.length - 44;
+                    if (binaryText.length > audioCapacity) {
+                        alert(`Текст занадто довгий! Максимальна довжина: ${Math.floor(audioCapacity / 8)} символів.`);
+                        return;
+                    }
+
+                    const originalAudio = new Uint8Array(audioData);
+                    const modifiedAudio = embedText(audioData, encryptedText);
+                    const snr = calculateSNR(originalAudio, modifiedAudio);
+                    console.log(`SNR після вбудовування: ${snr.toFixed(2)} dB`);
+                    if (snr < 30) {
+                        console.warn('Попередження: низький SNR може вказувати на помітні зміни в аудіо');
+                    }
+
+                    const modifiedBlob = new Blob([modifiedAudio], { type: 'audio/wav' });
+                    const readerBase64 = new FileReader();
+                    readerBase64.onload = () => {
+                        const base64Audio = readerBase64.result;
+                        const messageData = {
+                            type: 'message',
+                            from: username,
+                            to: currentContact,
+                            audio: base64Audio,
+                            timestamp: Date.now(),
+                            is_steganography: 1
+                        };
+                        socket.send(JSON.stringify(messageData));
+                        document.getElementById('hidden-text').value = '';
+                        document.getElementById('hidden-text-password').value = '';
+                        audioChunks = [];
+                    };
+                    readerBase64.readAsDataURL(modifiedBlob);
+                };
+                reader.readAsArrayBuffer(wavBlob);
+            } catch (err) {
+                console.error('Error converting audio to WAV:', err);
+                alert('Не вдалося конвертувати аудіо в WAV. Спробуйте ще раз.');
+            }
+        };
+
+        // Надсилання аудіоповідомлення без шифрування
+        document.getElementById('send-plain-audio-btn').onclick = async () => {
+            if (!currentContact) {
+                alert('Виберіть контакт!');
+                return;
+            }
+            if (audioChunks.length === 0) {
+                alert('Запишіть аудіо!');
+                return;
+            }
+            const webmBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            if (webmBlob.size === 0) {
+                alert('Аудіозапис порожній! Спробуйте записати знову.');
+                audioChunks = [];
+                return;
+            }
+            try {
+                const wavBlob = await convertToWav(webmBlob);
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const base64Audio = reader.result;
+                    console.log('Sending plain audio, base64 length:', base64Audio.length);
+                    const messageData = {
+                        type: 'message',
+                        from: username,
+                        to: currentContact,
+                        audio: base64Audio,
+                        timestamp: Date.now(),
+                        is_steganography: 0
+                    };
+                    socket.send(JSON.stringify(messageData));
+                    audioChunks = [];
+                };
+                reader.readAsDataURL(wavBlob);
+            } catch (err) {
+                console.error('Error converting audio to WAV:', err);
+                alert('Не вдалося конвертувати аудіо в WAV. Спробуйте ще раз.');
+            }
+        };
+
+        // Надсилання текстового повідомлення
+        document.getElementById('send-text-btn').onclick = () => {
+            sendTextMessage();
+        };
+
+        // Обробка натискання Enter у текстовому полі
+        document.getElementById('text-message').onkeydown = (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendTextMessage();
+            }
+        };
+
+        // Оновлення лічильника символів у текстовому повідомленні
+        document.getElementById('text-message').oninput = () => {
+            const text = document.getElementById('text-message').value;
+            const counter = document.getElementById('text-counter');
+            counter.textContent = `${text.length}/1000`;
+            if (text.length > 900) {
+                counter.classList.add('warning');
+            } else {
+                counter.classList.remove('warning');
+            }
+        };
+
+        // Логіка надсилання або редагування текстового повідомлення
+        function sendTextMessage() {
+            if (!currentContact) {
+                alert('Виберіть контакт!');
+                return;
+            }
+            const textInput = document.getElementById('text-message');
+            const text = textInput.value.trim();
+            if (!text) {
+                alert('Введіть текст повідомлення!');
+                return;
+            }
+            const sendBtn = document.getElementById('send-text-btn');
+            const messageId = textInput.getAttribute('data-edit-id');
+            if (messageId) {
+                socket.send(JSON.stringify({
+                    type: 'edit_message',
+                    username,
+                    messageId,
+                    text,
+                    to: currentContact
+                }));
+                textInput.removeAttribute('data-edit-id');
+                sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Надіслати';
+                sendBtn.classList.remove('edit-mode');
+            } else {
+                const messageData = {
+                    type: 'message',
+                    from: username,
+                    to: currentContact,
+                    text: text,
+                    timestamp: Date.now()
+                };
+                socket.send(JSON.stringify(messageData));
+            }
+            textInput.value = '';
+            document.getElementById('text-counter').textContent = '0/1000';
+            document.getElementById('text-counter').classList.remove('warning');
+        }
+
+        // Обчислення SNR для оцінки якості аудіо після вбудовування
+        function calculateSNR(original, modified) {
+            let signalPower = 0;
+            let noisePower = 0;
+            for (let i = 44; i < original.length; i++) {
+                const signal = original[i];
+                const noise = modified[i] - original[i];
+                signalPower += signal * signal;
+                noisePower += noise * noise;
+            }
+            signalPower /= (original.length - 44);
+            noisePower /= (original.length - 44);
+            if (noisePower === 0) return Infinity;
+            return 10 * Math.log10(signalPower / noisePower);
+        }
+
+        // Вбудовування тексту в аудіодані за допомогою методу LSB
+        function embedText(audioData, text) {
+            // Перетворення тексту в бінарний формат
+            const binaryText = stringToBinary(text);
+            let dataIndex = 44; // Пропуск заголовка WAV (44 байти)
+            // Вбудовування бітів тексту в молодші біти аудіоданих
+            for (let i = 0; i < binaryText.length && dataIndex < audioData.length; i++) {
+                audioData[dataIndex] = (audioData[dataIndex] & 0xFE) | parseInt(binaryText[i]);
+                dataIndex++;
+            }
+            return audioData;
+        }
+
+        // Перетворення рядка в бінарний формат
+        function stringToBinary(str) {
+            let binary = '';
+            for (let i = 0; i < str.length; i++) {
+                const bin = str.charCodeAt(i).toString(2).padStart(8, '0');
+                binary += bin;
+            }
+            return binary;
+        }
+
+        // Витягування прихованого тексту з аудіофайлу
+        function extractHiddenText(audioUrl, password) {
+            fetch(audioUrl)
+                .then(response => response.arrayBuffer())
+                .then(arrayBuffer => {
+                    const audioData = new Uint8Array(arrayBuffer);
+                    let binaryText = '';
+                    // Витягуємо біти з молодших бітів аудіоданих, починаючи з 44 байта (пропускаємо заголовок WAV)
+                    for (let i = 44; i < audioData.length; i++) {
+                        binaryText += (audioData[i] & 1).toString(); // Отримуємо молодший біт
+                    }
+                    // Перетворюємо бінарний рядок у текст
+                    let extractedText = '';
+                    for (let i = 0; i < binaryText.length; i += 8) {
+                        const byte = binaryText.slice(i, i + 8);
+                        if (byte.length === 8) {
+                            extractedText += String.fromCharCode(parseInt(byte, 2));
+                        }
+                    }
+                    try {
+                        // Розшифровуємо текст за допомогою пароля
+                        const decrypted = CryptoJS.AES.decrypt(extractedText, password);
+                        const decryptedText = decrypted.toString(CryptoJS.enc.Utf8);
+                        if (!decryptedText) {
+                            throw new Error('Неправильний пароль або дані');
+                        }
+                        // Відображаємо розшифрований текст у сповіщенні
+                        showNotification('Система', `Розшифрований текст: ${decryptedText}`);
+                    } catch (err) {
+                        console.error('Помилка розшифрування:', err);
+                        document.getElementById('password-error').textContent = 'Неправильний пароль або пошкоджені дані';
+                        document.getElementById('password-error').style.display = 'block';
+                        document.getElementById('password-modal').style.display = 'flex';
+                    }
+                })
+                .catch(err => {
+                    console.error('Помилка завантаження аудіофайлу:', err);
+                    document.getElementById('password-error').textContent = 'Помилка завантаження аудіофайлу';
+                    document.getElementById('password-error').style.display = 'block';
+                    document.getElementById('password-modal').style.display = 'flex';
+                });
+        }
+    </script>
+</body>
+</html>
